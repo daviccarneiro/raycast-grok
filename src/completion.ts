@@ -46,9 +46,23 @@ function toTools(tools: AI.ModelToolSet | undefined): ToolSet | undefined {
       tool({
         description: definition.description,
         inputSchema: jsonSchema(
-          (definition.inputSchema ?? { type: "object", properties: {} }) as Parameters<typeof jsonSchema>[0],
+          withoutPropertyNames(
+            (definition.inputSchema ?? { type: "object", properties: {} }) as Parameters<typeof jsonSchema>[0],
+          ),
         ),
       }),
     ]),
   );
+}
+
+// The OpenAI provider drops `propertyNames` before sending and warns about it. Dropping it
+// here sends the same schema without the warning; property names are always strings anyway.
+function withoutPropertyNames<T>(schema: T): T {
+  if (Array.isArray(schema)) return schema.map(withoutPropertyNames) as T;
+  if (!schema || typeof schema !== "object") return schema;
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([key]) => key !== "propertyNames")
+      .map(([key, value]) => [key, withoutPropertyNames(value)]),
+  ) as T;
 }
